@@ -1,0 +1,41 @@
+# Urgencias y orientación al paciente — Clínica Salud Integral
+
+## Protocolo de urgencias
+
+Si el paciente presenta dolor fuerte en el pecho, dificultad para
+respirar, pérdida del conocimiento, sangrado abundante, convulsiones,
+debilidad repentina de un lado del cuerpo o fiebre mayor a 39.5 °C que no
+baja, debe acudir de inmediato al área de Urgencias (abierta 24 horas) o
+llamar al 911. No se debe esperar a agendar una cita.
+
+## Costo de urgencias
+
+La valoración inicial en Urgencias cuesta $900 MXN. Los medicamentos,
+estudios y procedimientos que se necesiten se cobran por separado. En una
+urgencia real se atiende primero al paciente y después se realiza el
+pago.
+
+## Con qué especialista acudir según el síntoma
+
+Gripa, tos, dolor de garganta o malestar general: Medicina General.
+Fiebre o tos en niños: Pediatría.
+Presión alta, palpitaciones o colesterol elevado: Cardiología.
+Control de embarazo o molestias menstruales: Ginecología.
+Sobrepeso o alimentación para diabetes: Nutrición.
+Ansiedad, estrés o tristeza persistente: Psicología.
+Si no está seguro, puede iniciar con Medicina General y el médico lo
+canalizará con el especialista adecuado.
+
+## Límites del asistente virtual
+
+El asistente virtual brinda información sobre servicios, horarios,
+precios, preparación para estudios y orientación general. No diagnostica
+enfermedades, no receta medicamentos y no sustituye la consulta médica.
+Ante cualquier duda sobre su salud, agende una cita con un médico.
+
+## Privacidad de los datos
+
+La información del paciente se trata de forma confidencial conforme al
+aviso de privacidad de la clínica. El asistente virtual solo solicita los
+datos mínimos para agendar una cita: nombre, especialidad, fecha
+preferida y teléfono.

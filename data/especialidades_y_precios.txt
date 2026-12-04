@@ -1,0 +1,61 @@
+# Especialidades, consultas y precios — Clínica Salud Integral
+
+## Medicina general
+
+Consulta de Medicina General: $450 MXN. Atiende enfermedades comunes como
+gripa, tos, dolor de garganta, infecciones leves, dolor de estómago y
+chequeos de rutina. Es la primera opción cuando no se sabe con qué
+especialista acudir.
+
+## Pediatría
+
+Consulta de Pediatría: $750 MXN. Atención de bebés, niños y adolescentes
+de 0 a 17 años: control de niño sano, vacunación, fiebre, infecciones
+respiratorias y seguimiento del crecimiento.
+
+## Ginecología y obstetricia
+
+Consulta de Ginecología y Obstetricia: $850 MXN. Control prenatal,
+revisión ginecológica anual, Papanicolaou, planificación familiar y
+atención de molestias menstruales.
+
+## Cardiología
+
+Consulta de Cardiología: $1,100 MXN, incluye electrocardiograma. Atiende
+presión arterial alta, palpitaciones, dolor de pecho no urgente, colesterol
+elevado y valoración preoperatoria del corazón.
+
+## Nutrición
+
+Consulta de Nutrición: $600 MXN. Plan de alimentación personalizado,
+control de peso, alimentación para diabetes e hipertensión. Incluye
+medición de composición corporal.
+
+## Psicología
+
+Consulta de Psicología: $650 MXN por sesión de 50 minutos. Atención de
+ansiedad, estrés, depresión, problemas de pareja y terapia infantil.
+
+## Laboratorio clínico
+
+Biometría hemática completa: $220 MXN, resultados el mismo día.
+Química sanguínea de 6 elementos: $350 MXN.
+Perfil de lípidos: $380 MXN.
+Examen general de orina (EGO): $150 MXN.
+Prueba de embarazo en sangre: $250 MXN.
+Los resultados de laboratorio se entregan en línea por correo o de forma
+impresa en recepción.
+
+## Imagenología
+
+Radiografía simple: $450 MXN.
+Ultrasonido abdominal o pélvico: $700 MXN.
+Ultrasonido obstétrico: $800 MXN.
+Los estudios de imagen requieren cita previa.
+
+## Paquetes de chequeo
+
+Chequeo básico: $1,200 MXN (consulta general, biometría hemática,
+química sanguínea de 6 elementos y examen general de orina).
+Chequeo cardiovascular: $2,300 MXN (consulta de cardiología con
+electrocardiograma, perfil de lípidos y química sanguínea).

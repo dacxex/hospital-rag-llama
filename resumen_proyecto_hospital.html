@@ -1,0 +1,120 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Resumen del proyecto — Asistente Clínica Salud Integral</title>
+<style>
+  @page { size: Letter; margin: 1.6cm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #222; line-height: 1.38; }
+  h1 { text-align: center; font-size: 20pt; margin: 0 0 4px; }
+  .sub { color: #666; font-size: 10pt; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 14px; }
+  h2 { font-size: 13pt; margin: 18px 0 6px; }
+  h3 { font-size: 11pt; font-style: italic; margin: 12px 0 2px; }
+  .ok { color: #1a7f37; font-weight: bold; font-size: 9.5pt; }
+  .pend { color: #b35900; font-weight: bold; font-size: 9.5pt; }
+  ul { margin: 4px 0 4px 18px; padding: 0; }
+  li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 90%; margin: 8px auto; font-size: 9.5pt; }
+  th { background: #2c3e50; color: #fff; text-align: left; padding: 6px 8px; }
+  td { border: 1px solid #ddd; padding: 5px 8px; }
+  tr:nth-child(even) td { background: #f5f5f5; }
+  code { font-size: 9pt; background: #f2f2f2; padding: 0 3px; }
+  .foot { color: #888; font-size: 8.5pt; border-top: 1px solid #ddd; margin-top: 18px; padding-top: 6px; }
+</style>
+</head>
+<body>
+
+<h1>Asistente virtual de Clínica Salud Integral — Llama + RAG</h1>
+<div class="sub">Resumen del proyecto para revisión en el curso de IA con Llama (Meta) — UTZAC<br>
+Alumno: ______________________ &nbsp;&nbsp; Fecha: 3 de diciembre de 2026</div>
+
+<h2>Objetivo</h2>
+<p>Construir un asistente virtual para una clínica que responda preguntas de pacientes (horarios,
+precios, especialidades, preparación para estudios, seguros y citas), detecte urgencias y funcione por
+WhatsApp, cubriendo el pipeline completo: preparación de datos → fine-tuning (LoRA) → evaluación →
+despliegue vía API → testing end-to-end → documentación.</p>
+<p>Clínica Salud Integral es un caso ficticio; los precios y datos de contacto son de ejemplo.</p>
+
+<h2>Etapas del proyecto</h2>
+
+<h3>1. Preparación de datos</h3>
+<div class="ok">Estado: Completado</div>
+<ul>
+  <li>Cuatro documentos de la clínica en <code>data/</code>: información general, especialidades y precios,
+      citas y preparación de estudios, urgencias y orientación al paciente.</li>
+  <li>Dataset de 42 pares pregunta-respuesta para fine-tuning: precios, horarios, citas, preparación,
+      seguros, orientación por síntoma y respuestas seguras (urgencias, no diagnosticar, no recetar).</li>
+</ul>
+
+<h3>2. Fine-tuning con LoRA (Google Colab)</h3>
+<div class="pend">Estado: Notebook listo, pendiente de ejecutar en Colab (GPU T4)</div>
+<ul>
+  <li>QLoRA 4-bit sobre <b>meta-llama/Llama-3.1-8B-Instruct</b> (copia sin restricción
+      NousResearch/Meta-Llama-3.1-8B-Instruct, mismos pesos).</li>
+  <li>LoRA r=16, alpha=32, sobre q/k/v/o_proj; 3 épocas; 15% de los ejemplos reservados para evaluación.</li>
+  <li>El adaptador se publica en Hugging Face Hub como evidencia. Su función es ajustar el tono y el
+      formato; los datos actualizados los aporta el RAG.</li>
+</ul>
+
+<h3>3. RAG — búsqueda sobre los documentos de la clínica</h3>
+<div class="ok">Estado: Completado</div>
+<ul>
+  <li>Los documentos se dividen por secciones (<code>##</code>) y se indexan con TF-IDF de palabras y de
+      n-gramas de caracteres (tolera errores ortográficos).</li>
+  <li>Se usa TF-IDF en lugar de embeddings neuronales porque estos requieren PyTorch, que excede los
+      512 MB del hosting gratuito.</li>
+  <li>Si ningún fragmento supera el umbral de similitud, responde con un mensaje claro en vez de inventar.</li>
+</ul>
+
+<h3>4. API (FastAPI) y reglas de seguridad</h3>
+<div class="ok">Estado: Completado</div>
+<ul>
+  <li><b>POST /ask</b> (pregunta → respuesta JSON), <b>POST/GET /citas</b> (solicitudes de cita en SQLite),
+      <b>POST /whatsapp</b> (webhook de Twilio) y <b>GET /health</b>.</li>
+  <li><b>Detección de urgencias antes del LLM:</b> dolor de pecho, falta de aire, desmayo, sangrado
+      abundante, convulsiones o fiebre muy alta reciben de inmediato la indicación de llamar al 911 o
+      acudir a Urgencias, sin depender del modelo.</li>
+  <li>El prompt prohíbe diagnosticar y recetar; el asistente orienta con qué especialista agendar.</li>
+  <li>Proveedor de Llama intercambiable por variables de entorno (OpenRouter, Groq, Hugging Face u Ollama),
+      con modelos de respaldo si el primero falla.</li>
+</ul>
+
+<h3>5. Canal de WhatsApp (Twilio)</h3>
+<div class="ok">Estado: Completado (probado en local)</div>
+<ul>
+  <li>Responde preguntas con el mismo pipeline RAG + Llama.</li>
+  <li>Al escribir <b>AGENDAR</b> inicia un registro de cita paso a paso: nombre, especialidad y fecha
+      preferida. La solicitud se guarda con el número de WhatsApp del paciente.</li>
+</ul>
+
+<h3>6. Despliegue (URL pública)</h3>
+<div class="pend">Estado: Dockerfile listo, pendiente de publicar en Render</div>
+<ul>
+  <li>Contenedor Docker para Render (plan gratuito); URL pública: ______________________</li>
+</ul>
+
+<h3>7. Testing end-to-end</h3>
+<div class="ok">Estado: 18/18 pruebas exitosas en local (con un LLM simulado)</div>
+<ul>
+  <li>Preguntas cubiertas por los documentos, preguntas reformuladas, orientación por síntoma,
+      detección de urgencias, temas fuera de los documentos, entradas raras (saludo, errores
+      ortográficos, texto muy largo, texto vacío), registro y validación de citas y health check.</li>
+  <li>Pendiente: repetir las pruebas contra el servicio desplegado con Llama real.</li>
+</ul>
+
+<h2>Resumen técnico</h2>
+<table>
+  <tr><th>Componente</th><th>Tecnología</th></tr>
+  <tr><td>Modelo base</td><td>meta-llama/Llama-3.1-8B-Instruct (fine-tuning) / Llama 3.3 70B (producción)</td></tr>
+  <tr><td>Fine-tuning</td><td>LoRA (PEFT) + QLoRA 4-bit, Google Colab (GPU T4)</td></tr>
+  <tr><td>RAG</td><td>TF-IDF palabras + caracteres, similitud coseno (scikit-learn)</td></tr>
+  <tr><td>API</td><td>FastAPI (Python)</td></tr>
+  <tr><td>Citas</td><td>SQLite</td></tr>
+  <tr><td>Canal de mensajería</td><td>WhatsApp vía Twilio Sandbox</td></tr>
+  <tr><td>Despliegue</td><td>Render (Docker, plan gratuito)</td></tr>
+  <tr><td>Proveedor de inferencia</td><td>OpenRouter por defecto; intercambiable por variables de entorno</td></tr>
+</table>
+
+<div class="foot">Documento de apoyo para la revisión del proyecto. Datos de la clínica ficticios, con fines académicos.</div>
+</body>
+</html>
