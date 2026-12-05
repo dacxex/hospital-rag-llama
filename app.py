@@ -35,7 +35,7 @@ from datetime import datetime
 from xml.sax.saxutils import escape
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from openai import OpenAI
 
@@ -302,6 +302,36 @@ def root():
         "message": "Asistente virtual de Clínica Salud Integral. Usa POST /ask con {'question': '...'}",
         "docs": "/docs",
     }
+
+
+PAGINA_PRIVACIDAD = """<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad — Asistente de Clínica Salud Integral</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#222}
+h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.5rem}</style></head><body>
+<h1>Política de privacidad</h1>
+<p><b>Asistente virtual de Clínica Salud Integral</b> es un proyecto escolar (UTZAC). La clínica es
+ficticia y el servicio es solo una demostración académica.</p>
+<h2>Qué datos se reciben</h2>
+<p>Cuando escribes al asistente por WhatsApp recibimos tu número de teléfono y el texto de tus mensajes.
+Si usas la opción AGENDAR, también el nombre del paciente, la especialidad y la fecha que indiques.</p>
+<h2>Para qué se usan</h2>
+<p>Solo para responder tus preguntas y registrar la solicitud de cita. El texto de la pregunta se envía a
+un proveedor de modelos de lenguaje (Llama) para redactar la respuesta. No se venden ni se comparten
+datos con otros fines, ni se envía publicidad.</p>
+<h2>Cuánto tiempo se guardan</h2>
+<p>Las solicitudes de cita se guardan en una base de datos temporal que se borra cada vez que el servidor
+se reinicia. Las conversaciones en curso se guardan solo en memoria.</p>
+<h2>Eliminación de datos</h2>
+<p>Para pedir que se borren tus datos, escribe <b>SALIR</b> durante un registro de cita o solicita la
+eliminación por WhatsApp al mismo número. Los datos se eliminan a más tardar en 7 días.</p>
+</body></html>"""
+
+
+@app.get("/privacidad", response_class=HTMLResponse, include_in_schema=False)
+def privacidad():
+    return PAGINA_PRIVACIDAD
 
 
 @app.get("/health")
