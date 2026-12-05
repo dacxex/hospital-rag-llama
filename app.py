@@ -15,10 +15,17 @@ Además:
 - POST /citas y GET /citas: registro de solicitudes de cita (SQLite).
 - POST /whatsapp: webhook para Twilio. Responde preguntas y permite agendar
   una cita paso a paso escribiendo la palabra AGENDAR.
+- GET/POST /meta-whatsapp: lo mismo, pero con la WhatsApp Cloud API de Meta
+  (número de prueba de Meta for Developers).
 """
 
 import os
 import re
+import hmac
+import json
+import hashlib
+import urllib.error
+import urllib.request
 import time
 import sqlite3
 import logging
@@ -27,7 +34,8 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from xml.sax.saxutils import escape
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from openai import OpenAI
 
@@ -61,6 +69,13 @@ LLM_MODELS = [
 ]
 # Twilio corta el webhook a los 15 s; dejamos margen.
 LLM_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "12"))
+
+# WhatsApp Cloud API de Meta (opcional; solo para /meta-whatsapp).
+META_TOKEN = os.environ.get("META_TOKEN")              # token de acceso de la app
+META_PHONE_ID = os.environ.get("META_PHONE_ID")        # "Phone number ID" del número de prueba
+META_VERIFY_TOKEN = os.environ.get("META_VERIFY_TOKEN")  # texto que tú eliges al configurar el webhook
+META_APP_SECRET = os.environ.get("META_APP_SECRET")    # opcional: si existe, se valida la firma de Meta
+META_API_URL = os.environ.get("META_API_URL", "https://graph.facebook.com/v23.0")
 
 ESPECIALIDADES = [
     "Medicina General",
@@ -297,6 +312,7 @@ def health():
         "llm_configured": llm_client is not None,
         "llm_provider": LLM_BASE_URL,
         "models": LLM_MODELS,
+        "meta_configured": bool(META_TOKEN and META_PHONE_ID and META_VERIFY_TOKEN),
     }
 
 
@@ -386,18 +402,13 @@ def twiml(mensaje: str) -> Response:
     return Response(content=xml, media_type="application/xml")
 
 
-@app.post("/whatsapp")
-async def whatsapp(request: Request):
-    form = await request.form()
-    texto = str(form.get("Body", "")).strip()
-    numero = str(form.get("From", "desconocido"))
-    logger.info(f"WhatsApp de {numero}: {texto!r}")
-
+def procesar_mensaje(numero: str, texto: str) -> str:
+    """Lógica común de WhatsApp (Twilio y Meta): urgencias, agendado y RAG + Llama."""
     if not texto:
-        return twiml(MSG_SALUDO)
+        return MSG_SALUDO
     if es_urgencia(texto):
         sesiones.pop(numero, None)
-        return twiml(MSG_URGENCIA)
+        return MSG_URGENCIA
 
     respuesta = flujo_agendar(numero, texto)
     if respuesta is None:
@@ -406,4 +417,109 @@ async def whatsapp(request: Request):
         except HTTPException:
             respuesta = ("Tuve un problema técnico para responder. Intenta de nuevo en un momento "
                          "o llama al 493 123 4567.")
-    return twiml(respuesta)
+    return respuesta
+
+
+@app.post("/whatsapp")
+async def whatsapp(request: Request):
+    form = await request.form()
+    texto = str(form.get("Body", "")).strip()
+    numero = str(form.get("From", "desconocido"))
+    logger.info(f"WhatsApp (Twilio) de {numero}: {texto!r}")
+    return twiml(procesar_mensaje(numero, texto))
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp (Meta Cloud API)
+# ---------------------------------------------------------------------------
+# Diferencias con Twilio: Meta manda JSON, verifica el webhook con un GET y la
+# respuesta NO va en el HTTP de regreso: se envía con otra petición a la Graph
+# API. Por eso contestamos 200 de inmediato y respondemos en segundo plano
+# (si Meta no recibe 200 a tiempo, reenvía el mensaje).
+mensajes_vistos: set[str] = set()  # Meta puede mandar el mismo mensaje más de una vez
+
+
+def numero_para_enviar(wa_id: str) -> str:
+    """Los celulares de México llegan como 521XXXXXXXXXX, pero Meta solo acepta
+    enviar a 52XXXXXXXXXX (sin el 1); con el 1 falla con 'not in allowed list'."""
+    if wa_id.startswith("521") and len(wa_id) == 13:
+        return "52" + wa_id[3:]
+    return wa_id
+
+
+def enviar_meta(numero: str, mensaje: str) -> None:
+    if not (META_TOKEN and META_PHONE_ID):
+        logger.error("META_TOKEN o META_PHONE_ID no configurados: no se puede responder por Meta.")
+        return
+    cuerpo = json.dumps({
+        "messaging_product": "whatsapp",
+        "to": numero,
+        "type": "text",
+        "text": {"body": mensaje[:4000]},  # límite de Meta: 4096 caracteres
+    }).encode("utf-8")
+    peticion = urllib.request.Request(
+        f"{META_API_URL}/{META_PHONE_ID}/messages",
+        data=cuerpo,
+        headers={"Authorization": f"Bearer {META_TOKEN}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(peticion, timeout=15) as r:
+            r.read()
+    except urllib.error.HTTPError as exc:  # token vencido, número no permitido, etc.
+        logger.error(f"Meta rechazó el mensaje ({exc.code}): {exc.read().decode('utf-8', 'replace')[:500]}")
+    except Exception as exc:
+        logger.error(f"No se pudo enviar el mensaje a Meta: {type(exc).__name__}: {exc}")
+
+
+def atender_meta(wa_id: str, texto: str | None) -> None:
+    numero = numero_para_enviar(wa_id)
+    if texto is None:
+        respuesta = "Por ahora solo puedo leer mensajes de texto. Escríbeme tu pregunta, por favor."
+    else:
+        respuesta = procesar_mensaje(f"+{numero}", texto.strip())
+    enviar_meta(numero, respuesta)
+
+
+@app.get("/meta-whatsapp")
+def meta_verificar(request: Request):
+    """Meta llama a este GET una sola vez, al guardar la URL del webhook."""
+    p = request.query_params
+    token = p.get("hub.verify_token", "")
+    if (META_VERIFY_TOKEN and p.get("hub.mode") == "subscribe"
+            and hmac.compare_digest(token.encode(), META_VERIFY_TOKEN.encode())):
+        return PlainTextResponse(p.get("hub.challenge", ""))
+    raise HTTPException(status_code=403, detail="Token de verificación inválido.")
+
+
+@app.post("/meta-whatsapp")
+async def meta_whatsapp(request: Request, background: BackgroundTasks):
+    cuerpo = await request.body()
+    if META_APP_SECRET:
+        firma = request.headers.get("X-Hub-Signature-256", "")
+        esperada = "sha256=" + hmac.new(META_APP_SECRET.encode(), cuerpo, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(firma.encode(), esperada.encode()):
+            raise HTTPException(status_code=403, detail="Firma inválida.")
+    try:
+        data = json.loads(cuerpo)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="JSON inválido.")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="JSON inválido.")
+
+    # Meta también manda avisos de "entregado"/"leído" (statuses); solo nos
+    # interesan los mensajes nuevos.
+    for entry in data.get("entry", []):
+        for change in entry.get("changes", []):
+            for msg in change.get("value", {}).get("messages", []):
+                msg_id = msg.get("id")
+                if not msg_id or msg_id in mensajes_vistos:
+                    continue
+                if len(mensajes_vistos) > 1000:
+                    mensajes_vistos.clear()
+                mensajes_vistos.add(msg_id)
+                wa_id = str(msg.get("from", ""))
+                texto = msg.get("text", {}).get("body", "") if msg.get("type") == "text" else None
+                logger.info(f"WhatsApp (Meta) de {wa_id}: {texto!r}")
+                background.add_task(atender_meta, wa_id, texto)
+    return {"status": "ok"}

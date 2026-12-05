@@ -26,7 +26,7 @@
 
 <h1>Asistente virtual de Clínica Salud Integral — Llama + RAG</h1>
 <div class="sub">Resumen del proyecto para revisión en el curso de IA con Llama (Meta) — UTZAC<br>
-Alumno: ______________________ &nbsp;&nbsp; Fecha: 3 de diciembre de 2026</div>
+Alumno: ______________________ &nbsp;&nbsp; Fecha: 4 de diciembre de 2026</div>
 
 <h2>Objetivo</h2>
 <p>Construir un asistente virtual para una clínica que responda preguntas de pacientes (horarios,
@@ -47,13 +47,14 @@ despliegue vía API → testing end-to-end → documentación.</p>
 </ul>
 
 <h3>2. Fine-tuning con LoRA (Google Colab)</h3>
-<div class="pend">Estado: Notebook listo, pendiente de ejecutar en Colab (GPU T4)</div>
+<div class="ok">Estado: Completado (Colab, GPU T4: 15 pasos, 88 s, loss de entrenamiento 1.52)</div>
 <ul>
   <li>QLoRA 4-bit sobre <b>meta-llama/Llama-3.1-8B-Instruct</b> (copia sin restricción
       NousResearch/Meta-Llama-3.1-8B-Instruct, mismos pesos).</li>
   <li>LoRA r=16, alpha=32, sobre q/k/v/o_proj; 3 épocas; 15% de los ejemplos reservados para evaluación.</li>
   <li>El adaptador se publica en Hugging Face Hub como evidencia. Su función es ajustar el tono y el
       formato; los datos actualizados los aporta el RAG.</li>
+  <li>Adaptador publicado: <code>https://huggingface.co/decxex/llama-clinica-salud-lora</code></li>
 </ul>
 
 <h3>3. RAG — búsqueda sobre los documentos de la clínica</h3>
@@ -70,7 +71,8 @@ despliegue vía API → testing end-to-end → documentación.</p>
 <div class="ok">Estado: Completado</div>
 <ul>
   <li><b>POST /ask</b> (pregunta → respuesta JSON), <b>POST/GET /citas</b> (solicitudes de cita en SQLite),
-      <b>POST /whatsapp</b> (webhook de Twilio) y <b>GET /health</b>.</li>
+      <b>POST /whatsapp</b> (webhook de Twilio), <b>GET/POST /meta-whatsapp</b> (webhook de la
+      WhatsApp Cloud API de Meta) y <b>GET /health</b>.</li>
   <li><b>Detección de urgencias antes del LLM:</b> dolor de pecho, falta de aire, desmayo, sangrado
       abundante, convulsiones o fiebre muy alta reciben de inmediato la indicación de llamar al 911 o
       acudir a Urgencias, sin depender del modelo.</li>
@@ -79,9 +81,11 @@ despliegue vía API → testing end-to-end → documentación.</p>
       con modelos de respaldo si el primero falla.</li>
 </ul>
 
-<h3>5. Canal de WhatsApp (Twilio)</h3>
+<h3>5. Canal de WhatsApp (Meta Cloud API y Twilio)</h3>
 <div class="ok">Estado: Completado (probado en local)</div>
 <ul>
+  <li>Dos integraciones con la misma lógica: la WhatsApp Cloud API de Meta (número de prueba de Meta for
+      Developers) y Twilio Sandbox como alternativa.</li>
   <li>Responde preguntas con el mismo pipeline RAG + Llama.</li>
   <li>Al escribir <b>AGENDAR</b> inicia un registro de cita paso a paso: nombre, especialidad y fecha
       preferida. La solicitud se guarda con el número de WhatsApp del paciente.</li>
@@ -110,7 +114,7 @@ despliegue vía API → testing end-to-end → documentación.</p>
   <tr><td>RAG</td><td>TF-IDF palabras + caracteres, similitud coseno (scikit-learn)</td></tr>
   <tr><td>API</td><td>FastAPI (Python)</td></tr>
   <tr><td>Citas</td><td>SQLite</td></tr>
-  <tr><td>Canal de mensajería</td><td>WhatsApp vía Twilio Sandbox</td></tr>
+  <tr><td>Canal de mensajería</td><td>WhatsApp vía Meta Cloud API (alternativa: Twilio Sandbox)</td></tr>
   <tr><td>Despliegue</td><td>Render (Docker, plan gratuito)</td></tr>
   <tr><td>Proveedor de inferencia</td><td>OpenRouter por defecto; intercambiable por variables de entorno</td></tr>
 </table>

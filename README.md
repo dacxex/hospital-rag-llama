@@ -4,7 +4,7 @@ Asistente que responde preguntas de pacientes de una clínica (horarios,
 precios, especialidades, preparación para estudios, seguros y citas)
 usando los documentos de la clínica (RAG) y Llama como modelo generativo.
 También detecta urgencias, registra solicitudes de cita y funciona por
-WhatsApp mediante Twilio.
+WhatsApp mediante la WhatsApp Cloud API de Meta (o Twilio como alternativa).
 
 > Clínica Salud Integral es un caso ficticio creado para el proyecto
 > escolar. Los precios y datos de contacto son de ejemplo.
@@ -18,7 +18,7 @@ WhatsApp mediante Twilio.
 | Evaluación de salidas | Colab | `colab_finetune_lora.ipynb` (sección 7) |
 | RAG (búsqueda TF-IDF) | Servidor | `rag_utils.py` |
 | Endpoint (API) | Servidor | `app.py` |
-| Canal WhatsApp | Servidor + Twilio | `app.py` (`POST /whatsapp`) |
+| Canal WhatsApp | Servidor + Meta (o Twilio) | `app.py` (`/meta-whatsapp`, `/whatsapp`) |
 | Despliegue | Render (Docker) | `Dockerfile` |
 | Testing end-to-end | Local | `test_e2e.py` |
 
@@ -89,6 +89,8 @@ hospital-rag-llama/
 | POST | `/ask` | Pregunta del paciente → respuesta JSON |
 | POST | `/citas` | Registrar solicitud de cita |
 | GET | `/citas` | Ver solicitudes registradas |
+| GET | `/meta-whatsapp` | Verificación del webhook de Meta |
+| POST | `/meta-whatsapp` | Webhook de Meta (mensajes de WhatsApp) |
 | POST | `/whatsapp` | Webhook de Twilio (mensajes de WhatsApp) |
 | GET | `/health` | Estado del servicio |
 | GET | `/docs` | Documentación interactiva |
@@ -135,7 +137,41 @@ Abre `http://localhost:7860/docs`.
 En el plan gratis el servicio "duerme" tras 15 minutos sin uso; la primera
 petición después puede tardar 30-50 segundos.
 
-## Cómo conectarlo a WhatsApp (Twilio Sandbox)
+## Cómo conectarlo a WhatsApp (Meta Cloud API)
+
+Usa el número de prueba de Meta for Developers. La lógica del bot (urgencias,
+`AGENDAR`, RAG + Llama) es la misma que con Twilio.
+
+1. En developers.facebook.com → tu app → WhatsApp → **API Setup**:
+   - Copia el **Phone number ID** y genera un **access token**.
+   - En **To**, agrega y verifica tu celular (el número de prueba solo
+     puede escribir a hasta 5 números registrados).
+2. En Render agrega estas variables de entorno:
+
+   | Variable | Valor |
+   |---|---|
+   | `META_TOKEN` | El access token |
+   | `META_PHONE_ID` | El Phone number ID |
+   | `META_VERIFY_TOKEN` | Un texto que tú inventes, por ejemplo `clinica2026` |
+   | `META_APP_SECRET` | Opcional: App settings → Basic → App secret. Si existe, se valida la firma de cada mensaje. |
+
+3. En WhatsApp → **Configuration** → Webhook:
+   - **Callback URL**: `https://tu-servicio.onrender.com/meta-whatsapp`
+   - **Verify token**: el mismo texto de `META_VERIFY_TOKEN`.
+   - Clic en **Verify and save** y luego suscríbete al campo **messages**.
+4. Escribe desde tu celular al número de prueba: `hola`, `¿cuánto cuesta la
+   consulta de pediatría?`, `AGENDAR`.
+
+Notas:
+- El token temporal de API Setup caduca en 24 horas. Para la demostración
+  genera uno nuevo y actualiza `META_TOKEN` en Render, o crea un token
+  permanente con un *System User* en Business Settings.
+- Los celulares de México llegan a la API como `521XXXXXXXXXX`; el código
+  quita el `1` al contestar, porque Meta solo acepta `52XXXXXXXXXX`.
+- Si el bot no contesta, revisa los logs de Render: ahí aparece el error que
+  devuelve Meta (token vencido, número no registrado, etc.).
+
+## Alternativa: conectarlo con Twilio Sandbox
 
 1. Crea una cuenta gratis en twilio.com → Messaging → Try it out → Send a
    WhatsApp message.
